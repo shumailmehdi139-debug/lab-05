@@ -1,55 +1,108 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cloud Lab 05</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 18px; }
-    input { width: 70%; padding: 10px; } button { padding: 10px; }
-    li { margin: 8px 0; }
-  </style>
+    <title>Cloud Lab 05 - Message Board</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f4f4f4;
+        }
+        h1 { color: #243b55; }
+        form {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        input {
+            flex: 1;
+            padding: 12px;
+        }
+        button {
+            padding: 12px 20px;
+            background: #243b55;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        li {
+            background: white;
+            padding: 12px;
+            margin: 8px 0;
+            list-style: none;
+        }
+        #status { color: green; }
+    </style>
 </head>
 <body>
-  <h1>Cloud Lab 05 — Message Board</h1>
-  <p>Frontend served by Nginx in a container.</p>
-  <form id="form">
-    <input id="message" maxlength="200" required placeholder="Type a message">
-    <button>Save message</button>
-  </form>
-  <p id="status">Waiting for backend connection…</p>
-  <ul id="messages"></ul>
-  <script>
-    const statusBox = document.querySelector('#status');
-    const list = document.querySelector('#messages');
-    async function loadMessages() {
-      try {
-        const r = await fetch('/api/messages');
-        if (!r.ok) throw new Error('API status ' + r.status);
-        const data = await r.json();
-        list.replaceChildren();
-        data.forEach(m => {
-          const li = document.createElement('li');
-          li.textContent = m.message + ' — ' + new Date(m.created_at).toLocaleString();
-          list.appendChild(li);
-        });
-        statusBox.textContent = 'Frontend → backend → database: connected';
-      } catch (e) { statusBox.textContent = 'API unavailable. Inspect container logs.'; }
-    }
-    document.querySelector('#form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const input = document.querySelector('#message');
-      try {
-        const r = await fetch('/api/messages', {
-          method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({message: input.value})
-        });
-        const result = await r.json();
-        if (!r.ok) throw new Error(result.error || 'Request failed');
-        input.value = ''; await loadMessages();
-      } catch (err) { statusBox.textContent = err.message; }
-    });
-    loadMessages();
-  </script>
+
+    <h1>Cloud Lab 05 — Message Board</h1>
+    <p>Dockerized Frontend, Backend and PostgreSQL Database</p>
+
+    <form id="messageForm">
+        <input id="messageInput" type="text"
+               placeholder="Type a message" required>
+        <button type="submit">Save Message</button>
+    </form>
+
+    <p id="status"></p>
+
+    <h2>Saved Messages</h2>
+    <ul id="messages"></ul>
+
+    <script>
+        const API = 'http://localhost:3000/api/messages';
+
+        async function loadMessages() {
+            try {
+                const response = await fetch(API);
+                if (!response.ok) throw new Error('Unable to load messages');
+
+                const data = await response.json();
+                const list = document.getElementById('messages');
+                list.innerHTML = '';
+
+                data.forEach(message => {
+                    const li = document.createElement('li');
+                    li.textContent = message.message;
+                    list.appendChild(li);
+                });
+            } catch (error) {
+                document.getElementById('status').textContent =
+                    'Error loading messages';
+            }
+        }
+
+        document.getElementById('messageForm')
+            .addEventListener('submit', async function(event) {
+                event.preventDefault();
+
+                const input = document.getElementById('messageInput');
+                const status = document.getElementById('status');
+
+                try {
+                    const response = await fetch(API, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ text: input.value })
+                    });
+
+                    if (!response.ok) throw new Error('Save failed');
+
+                    input.value = '';
+                    status.textContent = 'Message saved successfully!';
+                    await loadMessages();
+                } catch (error) {
+                    status.textContent = 'Error saving message';
+                }
+            });
+
+        loadMessages();
+    </script>
+
 </body>
 </html>
